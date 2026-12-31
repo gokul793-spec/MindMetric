@@ -1,0 +1,155 @@
+{
+  "model_version": "v1.0.0",
+  "trained_at": "2026-12-28T09:12:52.349755+00:00",
+  "dataset": {
+    "sessions": 2500,
+    "item_responses": 30000,
+    "tier_distribution": {
+      "Needs Support": 723,
+      "Developing": 590,
+      "Proficient": 675,
+      "Mastery": 512
+    },
+    "cluster_distribution": {
+      "Rapid Strategist": 700,
+      "Methodical Analyst": 660,
+      "Impulsive Guesser": 567,
+      "High-Latency Learner": 573
+    }
+  },
+  "adaptive_predictor": {
+    "algorithm": "LogisticRegression + 1PL IRT",
+    "features": [
+      "current_theta",
+      "rolling_accuracy",
+      "domain_accuracy",
+      "avg_speed_ratio",
+      "current_streak",
+      "candidate_difficulty"
+    ],
+    "accuracy": 0.6298,
+    "roc_auc": 0.6461,
+    "log_loss": 0.6415,
+    "brier_score": 0.2256
+  },
+  "tier_classifier": {
+    "algorithm": "RandomForestClassifier (100 trees, max_depth=8)",
+    "classes": [
+      "Needs Support",
+      "Developing",
+      "Proficient",
+      "Mastery"
+    ],
+    "features": [
+      "overall_accuracy",
+      "difficulty_weighted_score",
+      "final_theta",
+      "hard_question_accuracy",
+      "best_domain_score",
+      "worst_domain_score",
+      "logical_reasoning_score",
+      "quantitative_aptitude_score",
+      "pattern_recognition_score",
+      "verbal_comprehension_score",
+      "avg_speed_ratio",
+      "fatigue_slope"
+    ],
+    "accuracy": 0.73,
+    "macro_f1": 0.7259,
+    "cv_5fold_mean": 0.7448,
+    "cv_5fold_std": 0.0123,
+    "confusion_matrix": [
+      [
+        119,
+        25,
+        1,
+        0
+      ],
+      [
+        23,
+        70,
+        25,
+        0
+      ],
+      [
+        0,
+        12,
+        102,
+        21
+      ],
+      [
+        0,
+        0,
+        28,
+        74
+      ]
+    ],
+    "feature_importances": [
+      {
+        "feature": "final_theta",
+        "importance": 0.2592
+      },
+      {
+        "feature": "difficulty_weighted_score",
+        "importance": 0.2386
+      },
+      {
+        "feature": "overall_accuracy",
+        "importance": 0.168
+      },
+      {
+        "feature": "worst_domain_score",
+        "importance": 0.0671
+      },
+      {
+        "feature": "avg_speed_ratio",
+        "importance": 0.0644
+      },
+      {
+        "feature": "hard_question_accuracy",
+        "importance": 0.0484
+      },
+      {
+        "feature": "best_domain_score",
+        "importance": 0.0424
+      },
+      {
+        "feature": "logical_reasoning_score",
+        "importance": 0.0261
+      },
+      {
+        "feature": "pattern_recognition_score",
+        "importance": 0.0248
+      },
+      {
+        "feature": "quantitative_aptitude_score",
+        "importance": 0.0243
+      },
+      {
+        "feature": "verbal_comprehension_score",
+        "importance": 0.0195
+      },
+      {
+        "feature": "fatigue_slope",
+        "importance": 0.017
+      }
+    ]
+  },
+  "behavior_clustering": {
+    "algorithm": "StandardScaler + KMeans (k=4)",
+    "features": [
+      "overall_accuracy",
+      "avg_speed_ratio",
+      "avg_difficulty_attempted",
+      "response_time_std"
+    ],
+    "silhouette_score": 0.2866,
+    "davies_bouldin_index": 1.2876,
+    "personas": {
+      "3": "Rapid Strategist",
+      "0": "Methodical Analyst",
+      "1": "Impulsive Guesser",
+      "2": "High-Latency Learner"
+    }
+  }
+}

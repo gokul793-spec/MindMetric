@@ -5,11 +5,19 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class SessionStartRequest(BaseModel):
+    mode: str | None = None
+    target_topic_id: uuid.UUID | None = None
+    total_questions: int | None = Field(default=None, ge=3, le=20)
+
+
 class QuestionPayload(BaseModel):
     id: uuid.UUID
     domain_id: uuid.UUID
     domain_code: str
     domain_name: str
+    topic_id: uuid.UUID | None = None
+    topic_name: str | None = None
     prompt: str
     options: list[str]
     difficulty: int
@@ -19,6 +27,9 @@ class QuestionPayload(BaseModel):
 class SessionStartResponse(BaseModel):
     session_id: uuid.UUID
     status: str
+    mode: str
+    target_topic_id: uuid.UUID | None = None
+    target_topic_name: str | None = None
     total_questions: int
     current_question_number: int
     current_difficulty: int
@@ -80,19 +91,24 @@ class ResponseHistoryItem(BaseModel):
     question_order: int
     domain_code: str
     domain_name: str
+    topic_id: uuid.UUID | None = None
+    topic_name: str | None = None
     prompt: str
     difficulty_at_attempt: int
     selected_option_index: int | None
-    correct_option_index: int
+    correct_option_index: int | None = None
     is_correct: bool
     response_time_ms: int
-    theta_after: float | None
+    theta_after: float | None = None
     explanation: str | None
 
 
 class SessionReportResponse(BaseModel):
     session_id: uuid.UUID
     status: str
+    mode: str
+    target_topic_id: uuid.UUID | None = None
+    target_topic_name: str | None = None
     total_questions: int
     overall_score: float | None
     accuracy_percent: float | None
@@ -107,6 +123,9 @@ class SessionReportResponse(BaseModel):
 class SessionSummaryItem(BaseModel):
     session_id: uuid.UUID
     status: str
+    mode: str
+    target_topic_id: uuid.UUID | None = None
+    target_topic_name: str | None = None
     total_questions: int
     answered_questions: int
     overall_score: float | None

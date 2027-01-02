@@ -61,6 +61,12 @@ class Question(Base):
         nullable=False,
         index=True,
     )
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("topics.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     options: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
     correct_option_index: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -81,3 +87,4 @@ class Question(Base):
     )
 
     domain: Mapped["CognitiveDomain"] = relationship(back_populates="questions")
+    topic = relationship("Topic")

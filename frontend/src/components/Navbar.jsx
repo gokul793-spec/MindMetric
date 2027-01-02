@@ -1,11 +1,13 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Brain, LayoutDashboard, LogOut, Shield } from "lucide-react";
+import { BookOpen, Brain, LayoutDashboard, LogOut, Shield } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const isAdmin = user?.role === "admin";
 
   async function handleLogout() {
     await logout();
@@ -15,32 +17,44 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <div className="navbar-inner">
-        <Link to="/dashboard" className="brand">
+        <Link to={isAdmin ? "/admin" : "/dashboard"} className="brand">
           <Brain size={24} />
           <span>MindMetric</span>
         </Link>
 
         <nav className="nav-links">
-          <Link
-            to="/dashboard"
-            className={`nav-link ${
-              location.pathname === "/dashboard" ? "active" : ""
-            }`}
-          >
-            <LayoutDashboard size={17} />
-            <span>Dashboard</span>
-          </Link>
-
-          {user?.role === "admin" && (
+          {isAdmin ? (
             <Link
               to="/admin"
               className={`nav-link ${
-                location.pathname === "/admin" ? "active" : ""
+                location.pathname.startsWith("/admin") ? "active" : ""
               }`}
             >
               <Shield size={17} />
-              <span>Admin</span>
+              <span>Admin Portal</span>
             </Link>
+          ) : (
+            <>
+              <Link
+                to="/dashboard"
+                className={`nav-link ${
+                  location.pathname === "/dashboard" ? "active" : ""
+                }`}
+              >
+                <LayoutDashboard size={17} />
+                <span>Dashboard</span>
+              </Link>
+
+              <Link
+                to="/learn"
+                className={`nav-link ${
+                  location.pathname.startsWith("/learn") ? "active" : ""
+                }`}
+              >
+                <BookOpen size={17} />
+                <span>Learn</span>
+              </Link>
+            </>
           )}
         </nav>
 

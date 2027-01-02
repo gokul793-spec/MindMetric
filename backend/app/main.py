@@ -9,6 +9,7 @@ from app.database import engine
 from app.routers.auth import router as auth_router
 from app.routers.assessment import router as assessment_router
 from app.routers.analytics import router as analytics_router
+from app.routers.learning import router as learning_router
 from app.services.ml_service import ml_service
 
 
@@ -42,6 +43,7 @@ app.add_middleware(
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(assessment_router, prefix="/api/v1")
 app.include_router(analytics_router, prefix="/api/v1")
+app.include_router(learning_router, prefix="/api/v1")
 
 @app.get("/api/v1/health", tags=["Health"])
 def health_check():

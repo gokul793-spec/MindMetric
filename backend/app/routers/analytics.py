@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
+from app import models
 from app.database import get_db
 from app.models import (
     AssessmentSession,
@@ -14,6 +15,8 @@ from app.models import (
 )
 from app.schemas.admin import (
     AdminQuestionResponse,
+    AdminSessionLogItem,
+    AdminStudentItem,
     DomainItem,
     PlatformAnalyticsResponse,
     QuestionCreateRequest,
@@ -51,6 +54,7 @@ def get_platform_analytics(
     current_user: User = Depends(get_current_user),
 ):
     total_users = db.query(User).count()
+    total_students = db.query(User).filter(User.role == "student").count()
     total_sessions = db.query(AssessmentSession).count()
     completed_sessions = (
         db.query(AssessmentSession)
@@ -81,6 +85,7 @@ def get_platform_analytics(
 
     return PlatformAnalyticsResponse(
         total_users=total_users,
+        total_students=total_students,
         total_sessions=total_sessions,
         completed_sessions=completed_sessions,
         active_questions=active_questions,
@@ -92,6 +97,220 @@ def get_platform_analytics(
     )
 
 
+@router.get(
+    "/admin/students",
+    response_model=list[AdminStudentItem],
+    tags=["Admin"],
+)
+def list_students(
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    students = (
+        db.query(User)
+        .filter(User.role == "student")
+        .order_by(User.created_at.desc())
+        .all()
+    )
+
+    student_ids = [s.id for s in students]
+
+    sessions = (
+        db.query(AssessmentSession)
+        .filter(AssessmentSession.user_id.in_(student_ids))
+        .order_by(AssessmentSession.started_at.desc())
+        .all()
+        if student_ids
+        else []
+    )
+
+    session_ids = [s.id for s in sessions]
+    predictions = {}
+    if session_ids:
+        pred_rows = (
+            db.query(MLPrediction)
+            .filter(MLPrediction.session_id.in_(session_ids))
+            .all()
+        )
+        predictions = {p.session_id: p for p in pred_rows}
+
+    sessions_by_user: dict[uuid.UUID, list[AssessmentSession]] = {}
+    for sess in sessions:
+        sessions_by_user.setdefault(sess.user_id, []).append(sess)
+
+    lesson_model = getattr(models, "Lesson", None)
+    progress_model = getattr(models, "UserLessonProgress", None) or getattr(
+        models, "LessonProgress", None
+    )
+
+    total_lessons = 0
+    completed_lessons_map: dict[uuid.UUID, int] = {}
+
+    if lesson_model is not None:
+        is_pub = getattr(lesson_model, "is_published", None)
+        if is_pub is not None:
+            total_lessons = db.query(lesson_model).filter(is_pub.is_(True)).count()
+        else:
+            total_lessons = db.query(lesson_model).count()
+
+    if progress_model is not None and student_ids:
+        is_comp = getattr(progress_model, "is_completed", None)
+        prog_query = db.query(
+            progress_model.user_id, func.count(progress_model.id)
+        ).filter(progress_model.user_id.in_(student_ids))
+        if is_comp is not None:
+            prog_query = prog_query.filter(is_comp.is_(True))
+        completed_lessons_map = {
+            uid: int(cnt)
+            for uid, cnt in prog_query.group_by(progress_model.user_id).all()
+        }
+
+    result: list[AdminStudentItem] = []
+    for student in students:
+        user_sessions = sessions_by_user.get(student.id, [])
+        completed = [s for s in user_sessions if s.status == "completed"]
+        latest_completed = completed[0] if completed else None
+        latest_pred = (
+            predictions.get(latest_completed.id) if latest_completed else None
+        )
+
+        acc_values = [
+            s.accuracy_percent
+            for s in completed
+            if s.accuracy_percent is not None
+        ]
+        avg_acc = (
+            round(sum(acc_values) / len(acc_values), 1) if acc_values else None
+        )
+
+        last_active = (
+            user_sessions[0].started_at
+            if user_sessions
+            else getattr(student, "created_at", None)
+        )
+
+        result.append(
+            AdminStudentItem(
+                id=student.id,
+                full_name=student.full_name,
+                email=student.email,
+                is_active=student.is_active,
+                created_at=getattr(student, "created_at", None),
+                total_sessions=len(user_sessions),
+                completed_sessions=len(completed),
+                completed_lessons=completed_lessons_map.get(student.id, 0),
+                total_lessons=total_lessons,
+                avg_accuracy_percent=avg_acc,
+                latest_cognitive_index=(
+                    latest_pred.cognitive_index if latest_pred else None
+                ),
+                latest_tier=latest_pred.predicted_tier if latest_pred else None,
+                latest_persona=(
+                    latest_pred.behavior_cluster if latest_pred else None
+                ),
+                latest_session_id=(
+                    latest_completed.id if latest_completed else None
+                ),
+                last_active_at=last_active,
+            )
+        )
+
+    return result
+
+
+@router.get(
+    "/admin/sessions",
+    response_model=list[AdminSessionLogItem],
+    tags=["Admin"],
+)
+def list_all_sessions(
+    user_id: uuid.UUID | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    query = db.query(AssessmentSession)
+
+    if user_id is not None:
+        query = query.filter(AssessmentSession.user_id == user_id)
+    if status_filter:
+        query = query.filter(AssessmentSession.status == status_filter)
+
+    sessions = query.order_by(AssessmentSession.started_at.desc()).limit(200).all()
+
+    session_ids = [s.id for s in sessions]
+    user_ids = list({s.user_id for s in sessions})
+
+    users_map = {}
+    if user_ids:
+        user_rows = db.query(User).filter(User.id.in_(user_ids)).all()
+        users_map = {u.id: u for u in user_rows}
+
+    predictions = {}
+    if session_ids:
+        pred_rows = (
+            db.query(MLPrediction)
+            .filter(MLPrediction.session_id.in_(session_ids))
+            .all()
+        )
+        predictions = {p.session_id: p for p in pred_rows}
+
+    response_counts: dict[uuid.UUID, int] = {}
+    response_model = getattr(models, "QuestionResponse", None) or getattr(
+        models, "SessionResponse", None
+    )
+    if response_model is not None and session_ids:
+        response_counts = {
+            sid: int(cnt)
+            for sid, cnt in db.query(
+                response_model.session_id, func.count(response_model.id)
+            )
+            .filter(response_model.session_id.in_(session_ids))
+            .group_by(response_model.session_id)
+            .all()
+        }
+
+    topics_map = {}
+    topic_model = getattr(models, "Topic", None)
+    topic_ids = list(
+        {
+            getattr(s, "target_topic_id", None)
+            for s in sessions
+            if getattr(s, "target_topic_id", None) is not None
+        }
+    )
+    if topic_model is not None and topic_ids:
+        topic_rows = db.query(topic_model).filter(topic_model.id.in_(topic_ids)).all()
+        topics_map = {t.id: t.name for t in topic_rows}
+
+    result: list[AdminSessionLogItem] = []
+    for sess in sessions:
+        student = users_map.get(sess.user_id)
+        pred = predictions.get(sess.id)
+        target_tid = getattr(sess, "target_topic_id", None)
+
+        result.append(
+            AdminSessionLogItem(
+                session_id=sess.id,
+                user_id=sess.user_id,
+                student_name=student.full_name if student else "Unknown",
+                student_email=student.email if student else "—",
+                mode=getattr(sess, "mode", None) or "full_adaptive",
+                target_topic_name=topics_map.get(target_tid) if target_tid else None,
+                status=sess.status,
+                answered_questions=response_counts.get(sess.id, 0),
+                total_questions=sess.total_questions,
+                accuracy_percent=sess.accuracy_percent,
+                avg_response_time_ms=sess.avg_response_time_ms,
+                cognitive_index=pred.cognitive_index if pred else None,
+                predicted_tier=pred.predicted_tier if pred else None,
+                behavior_cluster=pred.behavior_cluster if pred else None,
+                started_at=sess.started_at,
+                completed_at=sess.completed_at,
+            )
+        )
+
+    return result
 @router.get(
     "/admin/domains",
     response_model=list[DomainItem],
@@ -220,7 +439,6 @@ def update_question(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Cognitive domain not found",
             )
-
     for field, value in updates.items():
         setattr(question, field, value)
 

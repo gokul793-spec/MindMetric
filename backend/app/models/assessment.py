@@ -26,6 +26,10 @@ class AssessmentSession(Base):
             name="ck_assessment_sessions_status",
         ),
         CheckConstraint(
+            "mode IN ('adaptive', 'diagnostic', 'topic_practice')",
+            name="ck_assessment_sessions_mode",
+        ),
+        CheckConstraint(
             "total_questions > 0",
             name="ck_assessment_sessions_total_questions_positive",
         ),
@@ -34,6 +38,7 @@ class AssessmentSession(Base):
             name="ck_assessment_sessions_current_difficulty",
         ),
     )
+
     current_theta: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -48,8 +53,21 @@ class AssessmentSession(Base):
     status: Mapped[str] = mapped_column(
         String(20), default="in_progress", nullable=False, index=True
     )
+    mode: Mapped[str] = mapped_column(
+        String(30), default="adaptive", nullable=False
+    )
+    target_topic_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("topics.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     total_questions: Mapped[int] = mapped_column(Integer, default=12, nullable=False)
     current_difficulty: Mapped[int] = mapped_column(Integer, default=2, nullable=False)
+    current_question_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("questions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     overall_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     accuracy_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
     avg_response_time_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -66,6 +84,7 @@ class AssessmentSession(Base):
     domain_scores: Mapped[list["DomainScore"]] = relationship(
         back_populates="session", cascade="all, delete-orphan"
     )
+    target_topic = relationship("Topic")
 
 
 class SessionResponse(Base):
@@ -94,6 +113,7 @@ class SessionResponse(Base):
             name="ck_session_responses_time_non_negative",
         ),
     )
+
     theta_after: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     id: Mapped[uuid.UUID] = mapped_column(

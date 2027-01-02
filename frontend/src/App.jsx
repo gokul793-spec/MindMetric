@@ -4,6 +4,9 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import AdminPage from "./pages/AdminPage";
 import AuthPage from "./pages/AuthPage";
 import DashboardPage from "./pages/DashboardPage";
+import DomainTopicsPage from "./pages/DomainTopicsPage";
+import LearnPage from "./pages/LearnPage";
+import LessonReaderPage from "./pages/LessonReaderPage";
 import ReportPage from "./pages/ReportPage";
 import TestPage from "./pages/TestPage";
 
@@ -14,6 +17,25 @@ function ProtectedRoute({ children }) {
   }
   if (!user) {
     return <Navigate to="/auth" replace />;
+  }
+  return (
+    <div className="app-shell">
+      <Navbar />
+      {children}
+    </div>
+  );
+}
+
+function StudentRoute({ children }) {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <div className="center-box">Loading MindMetric...</div>;
+  }
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+  if (user.role === "admin") {
+    return <Navigate to="/admin" replace />;
   }
   return (
     <div className="app-shell">
@@ -48,9 +70,24 @@ function PublicAuthRoute() {
     return <div className="center-box">Loading MindMetric...</div>;
   }
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    return (
+      <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />
+    );
   }
   return <AuthPage />;
+}
+
+function DefaultRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) {
+    return <div className="center-box">Loading MindMetric...</div>;
+  }
+  if (!user) {
+    return <Navigate to="/auth" replace />;
+  }
+  return (
+    <Navigate to={user.role === "admin" ? "/admin" : "/dashboard"} replace />
+  );
 }
 
 export default function App() {
@@ -62,17 +99,41 @@ export default function App() {
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <StudentRoute>
                 <DashboardPage />
-              </ProtectedRoute>
+              </StudentRoute>
+            }
+          />
+          <Route
+            path="/learn"
+            element={
+              <StudentRoute>
+                <LearnPage />
+              </StudentRoute>
+            }
+          />
+          <Route
+            path="/learn/domains/:domainId"
+            element={
+              <StudentRoute>
+                <DomainTopicsPage />
+              </StudentRoute>
+            }
+          />
+          <Route
+            path="/learn/lessons/:lessonId"
+            element={
+              <StudentRoute>
+                <LessonReaderPage />
+              </StudentRoute>
             }
           />
           <Route
             path="/test"
             element={
-              <ProtectedRoute>
+              <StudentRoute>
                 <TestPage />
-              </ProtectedRoute>
+              </StudentRoute>
             }
           />
           <Route
@@ -91,7 +152,7 @@ export default function App() {
               </AdminRoute>
             }
           />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<DefaultRedirect />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

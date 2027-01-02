@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
@@ -76,6 +77,7 @@ class AdminQuestionResponse(BaseModel):
 
 class PlatformAnalyticsResponse(BaseModel):
     total_users: int
+    total_students: int
     total_sessions: int
     completed_sessions: int
     active_questions: int
@@ -84,3 +86,40 @@ class PlatformAnalyticsResponse(BaseModel):
     tier_distribution: dict[str, int]
     cluster_distribution: dict[str, int]
     model_metrics: dict[str, Any]
+
+
+class AdminStudentItem(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    email: str
+    is_active: bool
+    created_at: datetime | None = None
+    total_sessions: int
+    completed_sessions: int
+    completed_lessons: int
+    total_lessons: int
+    avg_accuracy_percent: float | None = None
+    latest_cognitive_index: float | None = None
+    latest_tier: str | None = None
+    latest_persona: str | None = None
+    latest_session_id: uuid.UUID | None = None
+    last_active_at: datetime | None = None
+
+
+class AdminSessionLogItem(BaseModel):
+    session_id: uuid.UUID
+    user_id: uuid.UUID
+    student_name: str
+    student_email: str
+    mode: str
+    target_topic_name: str | None = None
+    status: str
+    answered_questions: int
+    total_questions: int
+    accuracy_percent: float | None = None
+    avg_response_time_ms: int | None = None
+    cognitive_index: float | None = None
+    predicted_tier: str | None = None
+    behavior_cluster: str | None = None
+    started_at: datetime
+    completed_at: datetime | None = None

@@ -1,15 +1,27 @@
-from app.models.assessment import AssessmentSession, DomainScore, SessionResponse
+from app.models.assessment import (
+    AssessmentSession,
+    DomainScore,
+    SessionResponse,
+)
 from app.models.prediction import MLPrediction
 from app.models.question import CognitiveDomain, Question
 from app.models.user import RefreshToken, User
+from app.models.learning import (
+    Topic,
+    Lesson,
+    LessonProgress,
+)
 
 __all__ = [
-    "User",
-    "RefreshToken",
+    "AssessmentSession",
+    "DomainScore",
+    "SessionResponse",
+    "MLPrediction",
     "CognitiveDomain",
     "Question",
-    "AssessmentSession",
-    "SessionResponse",
-    "DomainScore",
-    "MLPrediction",
+    "RefreshToken",
+    "User",
+    "Topic",
+    "Lesson",
+    "LessonProgress",
 ]

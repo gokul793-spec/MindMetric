@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   Clock,
+  Target,
   XCircle,
 } from "lucide-react";
 import { apiRequest } from "../api/client";
@@ -18,11 +20,24 @@ const OPTION_KEYS = ["A", "B", "C", "D"];
 
 export default function TestPage() {
   const navigate = useNavigate();
-  const startedRef = useRef(false);
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  const topicId = searchParams.get("topicId");
+  const navState = location.state || {};
+  const startKey = topicId || "full_adaptive";
+
+  const startedKeyRef = useRef(null);
   const questionStartRef = useRef(Date.now());
 
   const [sessionId, setSessionId] = useState(null);
-  const [totalQuestions, setTotalQuestions] = useState(12);
+  const [sessionMode, setSessionMode] = useState(
+    topicId ? "topic_practice" : "full_adaptive"
+  );
+  const [targetTopicName, setTargetTopicName] = useState(
+    navState.topicName || null
+  );
+  const [totalQuestions, setTotalQuestions] = useState(topicId ? 5 : 12);
   const [questionNumber, setQuestionNumber] = useState(1);
   const [question, setQuestion] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState(null);
@@ -34,13 +49,33 @@ export default function TestPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
+    if (startedKeyRef.current === startKey) return;
+    startedKeyRef.current = startKey;
 
     async function startSession() {
+      setLoading(true);
+      setError("");
+      setQuestion(null);
+      setSelectedIndex(null);
+      setFeedback(null);
+      setTimedOut(false);
+
       try {
-        const data = await apiRequest("/sessions/start", { method: "POST" });
+        const bodyPayload = topicId
+          ? { mode: "topic_practice", target_topic_id: topicId }
+          : { mode: "full_adaptive" };
+
+        const data = await apiRequest("/sessions/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bodyPayload),
+        });
+
         setSessionId(data.session_id);
+        setSessionMode(data.mode || "full_adaptive");
+        setTargetTopicName(
+          data.target_topic_name || navState.topicName || null
+        );
         setTotalQuestions(data.total_questions);
         setQuestionNumber(data.current_question_number);
         setQuestion(data.question);
@@ -52,8 +87,9 @@ export default function TestPage() {
         setLoading(false);
       }
     }
+
     startSession();
-  }, []);
+  }, [startKey, topicId]);
 
   useEffect(() => {
     if (!question || feedback || submitting || timeLeft === null) return;
@@ -82,6 +118,7 @@ export default function TestPage() {
     try {
       const result = await apiRequest(`/sessions/${sessionId}/answer`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question_id: question.id,
           selected_option_index: chosen,
@@ -113,8 +150,21 @@ export default function TestPage() {
     questionStartRef.current = Date.now();
   }
 
+  const isTopicPractice = sessionMode === "topic_practice";
+  const backTarget = navState.domainId
+    ? `/learn/domains/${navState.domainId}`
+    : isTopicPractice
+    ? "/learn"
+    : "/dashboard";
+
   if (loading) {
-    return <div className="center-box">Preparing your assessment...</div>;
+    return (
+      <div className="center-box">
+        {isTopicPractice
+          ? `Preparing ${targetTopicName || "topic"} practice quiz...`
+          : "Preparing your adaptive assessment..."}
+      </div>
+    );
   }
 
   if (error && !question) {
@@ -126,9 +176,10 @@ export default function TestPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => navigate("/dashboard")}
+              onClick={() => navigate(backTarget)}
             >
-              Back to Dashboard
+              <ArrowLeft size={16} />
+              <span>{isTopicPractice ? "Back to Learning Hub" : "Back to Dashboard"}</span>
             </button>
           </div>
         </div>
@@ -142,6 +193,32 @@ export default function TestPage() {
   return (
     <div className="container" style={{ maxWidth: 820 }}>
       <div className="stack">
+        <div className="row-between">
+          <div className="row">
+            <span
+              className={`badge ${
+                isTopicPractice ? "badge-emerald" : "badge-indigo"
+              }`}
+            >
+              <Target size={13} />
+              <span>
+                {isTopicPractice
+                  ? `Topic Practice${targetTopicName ? `: ${targetTopicName}` : ""}`
+                  : "Full Adaptive Assessment"}
+              </span>
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => navigate(backTarget)}
+          >
+            <ArrowLeft size={14} />
+            <span>Exit</span>
+          </button>
+        </div>
+
         <div className="card stack" style={{ gap: 12 }}>
           <div className="row-between">
             <div className="row">
@@ -149,6 +226,9 @@ export default function TestPage() {
                 Question {questionNumber} of {totalQuestions}
               </strong>
               <span className="badge badge-indigo">{question.domain_name}</span>
+              {question.topic_name && (
+                <span className="badge badge-slate">{question.topic_name}</span>
+              )}
               <span className={diffInfo.cls}>{diffInfo.label}</span>
             </div>
 
@@ -166,7 +246,7 @@ export default function TestPage() {
 
           <div className="progress-track">
             <div
-              className="progress-fill"
+              className={`progress-fill ${isTopicPractice ? "emerald" : ""}`}
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -187,10 +267,7 @@ export default function TestPage() {
               if (feedback) {
                 if (idx === feedback.correct_option_index) {
                   cls += " correct";
-                } else if (
-                  idx === selectedIndex &&
-                  !feedback.is_correct
-                ) {
+                } else if (idx === selectedIndex && !feedback.is_correct) {
                   cls += " wrong";
                 }
               } else if (idx === selectedIndex) {
@@ -248,12 +325,20 @@ export default function TestPage() {
               </div>
 
               {feedback.explanation && (
-                <p style={{ margin: "0 0 12px", fontSize: "0.93rem" }}>
+                <p style={{ margin: "0 0 14px", fontSize: "0.93rem" }}>
                   {feedback.explanation}
                 </p>
               )}
 
-              <div className="row" style={{ justifyContent: "flex-end" }}>
+              <div className="row-between">
+                <span style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
+                  Updated IRT θ:{" "}
+                  <strong>
+                    {feedback.theta_after >= 0
+                      ? `+${feedback.theta_after.toFixed(2)}`
+                      : feedback.theta_after.toFixed(2)}
+                  </strong>
+                </span>
                 <button
                   type="button"
                   className="btn btn-primary"

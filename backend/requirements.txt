@@ -7,6 +7,6 @@ pydantic-settings>=2.6.0
 pyjwt>=2.10.0
 pwdlib[argon2]>=0.2.1
 python-dotenv>=1.0.1
-scikit-learn
-numpy
-joblib
+scikit-learn==1.10.0
+numpy>=2.5.0
+joblib>=1.6.0
